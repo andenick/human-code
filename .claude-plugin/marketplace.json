@@ -1,0 +1,14 @@
+{
+  "description": "Write, refactor and review code so a reader can follow, run and edit it: function boundaries, comments, data decisions, repository documentation and commit wording. Part of the Arcanum suite of Claude Code plugins.",
+  "name": "human-code",
+  "owner": {
+    "name": "Arcanum suite maintainers"
+  },
+  "plugins": [
+    {
+      "description": "Write, refactor and review code so a reader can follow, run and edit it: function boundaries, comments, data decisions, repository documentation and commit wording.",
+      "name": "human-code",
+      "source": "./plugins/human-code"
+    }
+  ]
+}
