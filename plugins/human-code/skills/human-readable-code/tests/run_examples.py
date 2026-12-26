@@ -43,6 +43,8 @@ def main() -> int:
     parser.add_argument("--attempts", default=1, type=int)
     parser.add_argument("--reduced-env", action="store_true")
     args = parser.parse_args()
+    if args.attempts < 1:
+        parser.error("--attempts must be at least one")
 
     python_examples = code_blocks(REFERENCES / "examples.md", "python")
     r_examples = code_blocks(REFERENCES / "repository-writing.md", "r")
@@ -52,7 +54,23 @@ def main() -> int:
     r_pipeline = r_examples[0][r_examples[0].index("totals <-"):]
 
     results = []
-    cases = list(csv.DictReader(open(args.cases, encoding="utf-8")))
+    with args.cases.open(encoding="utf-8-sig", newline="") as stream:
+        cases = list(csv.DictReader(stream))
+    if not cases:
+        parser.error("the case file contains no test rows")
+    seen = set()
+    counts = {"python": len(python_examples), "r": len(r_examples)}
+    for row, case in enumerate(cases, start=2):
+        required = ("case", "language", "example", "input_kind", "check")
+        if None in case or any(not (case.get(k) or "").strip() for k in required):
+            parser.error(f"invalid case fields on row {row}")
+        name = case["case"].strip()
+        if name in seen:
+            parser.error(f"duplicate case name on row {row}")
+        seen.add(name)
+        count = counts.get(case["language"], 0)
+        if case["example"] not in {str(i) for i in range(1, count + 1)}:
+            parser.error(f"unknown language or example on row {row}")
     for attempt in range(1, args.attempts + 1):
         for case in cases:
             check = case["check"].replace("<PIPELINE>", r_pipeline).replace("\\n", "\n")
@@ -74,7 +92,7 @@ def main() -> int:
                                      capture_output=True, cwd=tmp, env=environment(args.reduced_env, root),
                                      timeout=120)
             stdout = run.stdout.decode(errors="replace")
-            passed = run.returncode == 0 and "CASE-OK" in stdout
+            passed = run.returncode == 0 and "CASE-OK" in stdout.splitlines()
             results.append(dict(case=case["case"], language=case["language"], input_kind=case["input_kind"],
                                 attempt=attempt, exit_code=run.returncode, expected="exit 0 + CASE-OK",
                                 actual=(stdout.strip()[-60:] or run.stderr.decode(errors="replace")[-120:]).replace("\n", " | "),
